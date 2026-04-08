@@ -1,0 +1,24 @@
+{
+  "name": "datecraft-backend",
+  "version": "1.0.0",
+  "description": "DateCraft backend — bookings, payments, notifications, host dashboard",
+  "private": true,
+  "engines": { "node": ">=18.0.0" },
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod",
+    "db:migrate": "node supabase/migrate.js",
+    "test": "node --test tests/**/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.24.0",
+    "@supabase/supabase-js": "^2.43.0",
+    "razorpay": "^2.9.2",
+    "resend": "^3.2.0",
+    "twilio": "^5.0.4",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "vercel": "^34.0.0"
+  }
+}

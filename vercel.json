@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "buildCommand": "echo 'No build needed'",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/admin",    "destination": "/public/admin/index.html" },
+    { "source": "/admin/(.*)", "destination": "/public/admin/$1" }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin",  "value": "https://Krishnaattal710.github.io" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,PATCH,OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type,Authorization" }
+      ]
+    }
+  ],
+  "env": {
+    "SUPABASE_URL":          "@supabase_url",
+    "SUPABASE_SERVICE_KEY":  "@supabase_service_key",
+    "RAZORPAY_KEY_ID":       "@razorpay_key_id",
+    "RAZORPAY_KEY_SECRET":   "@razorpay_key_secret",
+    "RESEND_API_KEY":        "@resend_api_key",
+    "TWILIO_ACCOUNT_SID":    "@twilio_account_sid",
+    "TWILIO_AUTH_TOKEN":     "@twilio_auth_token",
+    "TWILIO_WHATSAPP_FROM":  "@twilio_whatsapp_from",
+    "HOST_PHONE":            "@host_phone",
+    "HOST_EMAIL":            "@host_email",
+    "ADMIN_PASSWORD":        "@admin_password",
+    "ANTHROPIC_API_KEY":     "@anthropic_api_key",
+    "RAZORPAY_WEBHOOK_SECRET": "@razorpay_webhook_secret"
+  }
+}
