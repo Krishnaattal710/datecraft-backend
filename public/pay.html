@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DateCraft — Complete Your Booking</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<style>
+:root{--bg:#080610;--bg2:#0d0b1e;--rose:#e8476a;--gold2:#f0c080;--txt:#f2f0ff;--muted:rgba(242,240,255,0.5);--dim:rgba(242,240,255,0.22);--bdr:rgba(242,240,255,0.08);--green:#22c55e;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+.card{background:var(--bg2);border:1px solid var(--bdr);border-radius:28px;max-width:480px;width:100%;overflow:hidden;}
+.card-top{background:linear-gradient(135deg,#1a0a18,#2d0f28);padding:40px;text-align:center;}
+.logo{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:700;font-style:italic;color:var(--rose);margin-bottom:6px;}
+.card-emoji{font-size:52px;margin-bottom:12px;}
+.card-title{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:600;margin-bottom:6px;}
+.card-sub{font-size:14px;color:var(--muted);}
+.card-body{padding:32px;}
+.info-row{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--bdr);}
+.info-row:last-of-type{border-bottom:none;}
+.info-label{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--dim);}
+.info-val{font-size:14px;font-weight:600;color:var(--txt);}
+.amount-box{background:rgba(232,71,106,0.08);border:1px solid rgba(232,71,106,0.2);border-radius:16px;padding:20px;text-align:center;margin:20px 0;}
+.amount-label{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.amount-val{font-family:'Cormorant Garamond',serif;font-size:48px;font-weight:700;color:var(--gold2);line-height:1;}
+.amount-note{font-size:12px;color:var(--dim);margin-top:6px;}
+.pay-btn{width:100%;padding:16px;border-radius:14px;border:none;background:var(--rose);color:#fff;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.3s;box-shadow:0 6px 28px rgba(232,71,106,0.4);}
+.pay-btn:hover{transform:translateY(-2px);box-shadow:0 10px 40px rgba(232,71,106,0.5);}
+.pay-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none;}
+.secure-note{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:var(--dim);margin-top:14px;}
+.loading-state,.error-state,.success-state{text-align:center;padding:60px 32px;}
+.spinner{width:40px;height:40px;border:3px solid var(--bdr);border-top-color:var(--rose);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 20px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.success-icon{font-size:64px;margin-bottom:20px;animation:bounceIn 0.5s ease;}
+@keyframes bounceIn{0%{transform:scale(0)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
+.success-title{font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:600;font-style:italic;margin-bottom:10px;}
+.success-sub{font-size:15px;color:var(--muted);line-height:1.7;max-width:320px;margin:0 auto;}
+.err-icon{font-size:48px;margin-bottom:16px;}
+.err-title{font-size:20px;font-weight:600;color:var(--rose);margin-bottom:8px;}
+.err-sub{font-size:14px;color:var(--muted);margin-bottom:24px;line-height:1.6;}
+.retry-btn{padding:12px 28px;border-radius:50px;border:1px solid var(--rose);background:transparent;color:var(--rose);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <div style="color:var(--muted);font-size:15px">Loading your booking...</div>
+  </div>
+</div>
+
+<script>
+const API_BASE = 'https://your-app.vercel.app'; // ← UPDATE THIS after Vercel deploy
+const bookingId = new URLSearchParams(window.location.search).get('id') || window.location.pathname.split('/').pop();
+
+async function loadBooking() {
+  if (!bookingId) {
+    showError('No booking ID found', 'Please check the link and try again.');
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/bookings/${bookingId}`);
+    if (!res.ok) throw new Error('Not found');
+    const b = await res.json();
+
+    if (b.status === 'paid' || b.status === 'completed') {
+      showAlreadyPaid(b);
+      return;
+    }
+    if (b.status === 'cancelled') {
+      showError('Booking Cancelled', 'This booking has been cancelled. Please contact us to rebook.');
+      return;
+    }
+    if (b.status === 'pending') {
+      showError('Awaiting Confirmation', 'Your booking is still pending host confirmation. You\'ll receive a WhatsApp once it\'s confirmed!');
+      return;
+    }
+    renderPayment(b);
+  } catch(e) {
+    showError('Booking not found', 'This link may have expired. Please contact us on WhatsApp.');
+  }
+}
+
+function renderPayment(b) {
+  const fmtDate = new Date(b.date_of_plan).toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long'});
+  document.getElementById('card').innerHTML = `
+    <div class="card-top">
+      <div class="logo">DateCraft</div>
+      <div class="card-emoji">🌹</div>
+      <div class="card-title">${b.partner_name}'s ${b.plan} Date</div>
+      <div class="card-sub">Complete your booking by paying the 50% advance</div>
+    </div>
+    <div class="card-body">
+      <div class="info-row"><span class="info-label">Plan</span><span class="info-val">${b.plan}</span></div>
+      <div class="info-row"><span class="info-label">Date</span><span class="info-val">${fmtDate}</span></div>
+      <div class="info-row"><span class="info-label">Total Amount</span><span class="info-val">₹${b.plan_price_inr?.toLocaleString('en-IN')}</span></div>
+      <div class="info-row"><span class="info-label">Balance on day</span><span class="info-val">₹${(b.plan_price_inr - b.advance_inr)?.toLocaleString('en-IN')}</span></div>
+      <div class="amount-box">
+        <div class="amount-label">Pay Now (50% Advance)</div>
+        <div class="amount-val">₹${b.advance_inr?.toLocaleString('en-IN')}</div>
+        <div class="amount-note">Secure · Refundable if we can't deliver</div>
+      </div>
+      <button class="pay-btn" id="payBtn" onclick="startPayment()">Pay ₹${b.advance_inr?.toLocaleString('en-IN')} Securely →</button>
+      <div class="secure-note">🔒 Secured by Razorpay · UPI / Cards / Net Banking</div>
+    </div>`;
+
+  window._booking = b;
+}
+
+async function startPayment() {
+  const b = window._booking;
+  document.getElementById('payBtn').disabled = true;
+  document.getElementById('payBtn').textContent = 'Opening payment...';
+
+  // Fetch Razorpay order from backend
+  let orderRes;
+  try {
+    const r = await fetch(`${API_BASE}/api/bookings/${b.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer __GUEST_PAY__' },
+      // Note: In production, create a separate /api/bookings/:id/pay endpoint that doesn't need admin auth
+    });
+    orderRes = await r.json();
+  } catch(e) {
+    document.getElementById('payBtn').disabled = false;
+    document.getElementById('payBtn').textContent = `Pay ₹${b.advance_inr?.toLocaleString('en-IN')} Securely →`;
+    alert('Could not initiate payment. Please try again or contact us on WhatsApp.');
+    return;
+  }
+
+  const options = {
+    key:         orderRes.razorpay_key_id,
+    amount:      b.advance_inr * 100,
+    currency:    'INR',
+    name:        'DateCraft',
+    description: `${b.plan} Date — ${b.partner_name}`,
+    order_id:    orderRes.razorpay_order_id,
+    prefill: {
+      name:    b.your_name,
+      contact: b.your_phone,
+      email:   b.your_email || '',
+    },
+    theme: { color: '#e8476a' },
+    modal: { backdropclose: false },
+    handler: function(response) {
+      // Payment succeeded — Razorpay webhook handles the backend update
+      showSuccess(b);
+    },
+  };
+
+  const rzp = new Razorpay(options);
+  rzp.on('payment.failed', function(resp) {
+    document.getElementById('payBtn').disabled = false;
+    document.getElementById('payBtn').textContent = `Pay ₹${b.advance_inr?.toLocaleString('en-IN')} Securely →`;
+    alert('Payment failed: ' + (resp.error?.description || 'Unknown error'));
+  });
+  rzp.open();
+}
+
+function showSuccess(b) {
+  document.getElementById('card').innerHTML = `
+    <div class="success-state">
+      <div class="success-icon">🎉</div>
+      <div class="success-title">You're all set!</div>
+      <p class="success-sub">
+        Payment confirmed for <strong>${b.partner_name}'s ${b.plan} experience</strong>.<br><br>
+        We'll send you the full venue details and timeline <strong>48 hours before the date</strong> on WhatsApp.<br><br>
+        Can't wait to make this unforgettable 💌
+      </p>
+    </div>`;
+}
+
+function showAlreadyPaid(b) {
+  document.getElementById('card').innerHTML = `
+    <div class="success-state">
+      <div class="success-icon">✅</div>
+      <div class="success-title">Already paid!</div>
+      <p class="success-sub">This booking is confirmed and paid. You'll receive venue details and timeline 48 hours before <strong>${new Date(b.date_of_plan).toLocaleDateString('en-IN',{day:'numeric',month:'long'})}</strong>.</p>
+    </div>`;
+}
+
+function showError(title, sub) {
+  document.getElementById('card').innerHTML = `
+    <div class="error-state">
+      <div class="err-icon">💌</div>
+      <div class="err-title">${title}</div>
+      <p class="err-sub">${sub}</p>
+      <a href="https://wa.me/919999999999" target="_blank"><button class="retry-btn">Chat with us on WhatsApp</button></a>
+    </div>`;
+}
+
+loadBooking();
+</script>
+</body>
+</html>
